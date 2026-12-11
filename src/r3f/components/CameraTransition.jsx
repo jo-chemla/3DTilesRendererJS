@@ -1,5 +1,5 @@
 /** @import { PerspectiveCamera, OrthographicCamera } from 'three' */
-import { forwardRef, useEffect, useMemo } from 'react';
+import { forwardRef, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { CameraTransitionManager } from '3d-tiles-renderer/three';
 import { useDeepOptions } from '../utilities/useOptions.js';
@@ -166,13 +166,36 @@ export const CameraTransition = forwardRef( function CameraTransition( props, re
 
 	useDeepOptions( manager, options );
 
+	// The controls and their "enabled" state when the transition began, restored once it ends so a
+	// user who disabled the controls is not overridden.
+	const disabledControls = useRef( null );
+	const restoreControls = () => {
+
+		if ( disabledControls.current ) {
+
+			const { controls, enabled } = disabledControls.current;
+			controls.enabled = enabled;
+			disabledControls.current = null;
+
+		}
+
+	};
+
+	// restore the controls if they change or the component unmounts mid transition
+	useEffect( () => restoreControls, [ controls ] );
+
 	// update animation
 	useFrame( () => {
 
 		manager.update();
-		if ( controls ) {
+		if ( controls && manager.animating && ! disabledControls.current ) {
 
-			controls.enabled = ! manager.animating;
+			disabledControls.current = { controls, enabled: controls.enabled };
+			controls.enabled = false;
+
+		} else if ( ! manager.animating ) {
+
+			restoreControls();
 
 		}
 
